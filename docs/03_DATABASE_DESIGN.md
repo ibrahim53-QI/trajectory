@@ -1,0 +1,47 @@
+# Database Design (initial logical schema)
+
+## Identity and goals
+- users(id, created_at, display_name, timezone)
+- user_preferences(user_id, available_hours_per_week, preferred_languages, learning_preferences)
+- career_goals(id, user_id, target_comp_min, target_comp_max, currency, location, target_date, experience_band, status)
+
+## Market intelligence
+- companies(id, canonical_name, website)
+- job_postings(id, company_id, title, location, experience_text, description_raw, source_url, collected_at, posting_date, status)
+- compensation_evidence(id, job_posting_id, amount_min, amount_max, currency, compensation_type, source_url, observed_at, confidence)
+- roles(id, canonical_name, family, description)
+- job_role_mappings(job_posting_id, role_id, confidence)
+- job_skill_mentions(id, job_posting_id, skill_id, mention_type, evidence_text, extraction_version)
+
+## Skills and resources
+- skills(id, canonical_name, category, description)
+- skill_aliases(id, skill_id, alias)
+- skill_dependencies(skill_id, prerequisite_skill_id, dependency_type, confidence, source)
+- role_skills(role_id, skill_id, importance, requirement_type, evidence_count)
+- resources(id, title, resource_type, source_name, source_url, author, published_at, collected_at, metadata_json, quality_status)
+- resource_skills(resource_id, skill_id, relevance, rationale)
+- resource_embeddings(resource_id, embedding) -- pgvector, dimension fixed by selected embedding model
+
+## User capability and planning
+- user_skill_estimates(id, user_id, skill_id, estimated_level, evidence_type, confidence, assessed_at)
+- roadmaps(id, user_id, career_goal_id, version, status, rationale, created_at)
+- roadmap_tasks(id, roadmap_id, skill_id, title, description, scheduled_start, scheduled_end, status, estimated_minutes)
+- learning_sessions(id, user_id, roadmap_task_id, started_at, ended_at, outcome, notes)
+
+## Assessment and interviews
+- assessments(id, title, assessment_type, blueprint_version, duration_seconds, created_at)
+- assessment_questions(id, assessment_id, skill_id, question_type, difficulty, prompt, rubric_json, version)
+- assessment_attempts(id, user_id, assessment_id, started_at, submitted_at, conditions_json, score_json)
+- submissions(id, attempt_id, question_id, response_json, elapsed_seconds, hints_used, grade_json)
+- interview_sessions(id, user_id, interview_type, role_id, started_at, ended_at, status)
+- interview_turns(id, session_id, sequence, speaker, content, created_at)
+- interview_evaluations(id, session_id, rubric_version, scores_json, evidence_json, created_at)
+- mistakes(id, user_id, skill_id, source_type, source_id, category, evidence, created_at)
+
+## Design rules
+- Preserve history; estimates are append-only or versioned.
+- Store source provenance and collection timestamps for external claims.
+- Use foreign keys and uniqueness constraints where appropriate.
+- Add indexes after query patterns are known.
+- Do not store raw secrets or unnecessary sensitive personal data.
+- The exact SQL schema will be finalized during implementation with explicit migration files.

@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: trajectory-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: trajectory
+      POSTGRES_USER: trajectory
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-trajectory_local_dev}
+    ports:
+      - "5432:5432"
+    volumes:
+      - trajectory_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trajectory -d trajectory"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  trajectory_pgdata:
