@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.core.config import Settings
+from app.core.config import AdminSettings, Settings
 
 
 def test_defaults_without_ollama() -> None:
@@ -37,7 +37,7 @@ def test_environment_overrides_dotenv(tmp_path: Path, monkeypatch: pytest.Monkey
     assert settings.ollama_embedding_model == "local-embed"
 
 
-@pytest.mark.parametrize("key", ["POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"])
+@pytest.mark.parametrize("key", ["POSTGRES_DB", "APP_DB_USER", "APP_DB_PASSWORD"])
 def test_required_credentials(key: str, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(key)
     with pytest.raises(ValidationError, match=key.lower()) as error:
@@ -48,11 +48,12 @@ def test_required_credentials(key: str, monkeypatch: pytest.MonkeyPatch) -> None
 @pytest.mark.parametrize(
     ("key", "value"),
     [
-        ("POSTGRES_PASSWORD", ""),
-        ("POSTGRES_PASSWORD", "   "),
+        ("APP_DB_PASSWORD", ""),
+        ("APP_DB_PASSWORD", "   "),
         ("POSTGRES_DB", " "),
         ("POSTGRES_DB", "padded "),
-        ("POSTGRES_USER", ""),
+        ("APP_DB_USER", ""),
+        ("APP_DB_USER", "bad name"),
         ("API_PORT", "0"),
         ("API_PORT", "65536"),
         ("APP_ENV", "unknown"),
@@ -86,3 +87,16 @@ def test_database_url_and_secret_redaction() -> None:
         repr(url),
     ):
         assert "test-only" not in representation
+
+
+def test_admin_and_runtime_are_separate(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("POSTGRES_USER", "owner")
+    monkeypatch.setenv("POSTGRES_PASSWORD", "private-test-admin")
+    assert not hasattr(Settings(), "postgres_password")
+    admin = AdminSettings()
+    assert admin.admin_url.username == "owner"
+    assert admin.database_url.username == "test_user"
+    assert "private-test-admin" not in repr(admin) + str(admin.admin_url)
+    monkeypatch.setenv("APP_DB_USER", "owner")
+    with pytest.raises(ValueError, match="separate"):
+        _ = AdminSettings().admin_url

@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",
         env_file_encoding="utf-8",
+        dotenv_filtering="only_existing",
         hide_input_in_errors=True,
     )
 
@@ -30,25 +31,25 @@ class Settings(BaseSettings):
     ]
 
     postgres_db: str
-    postgres_user: str
-    postgres_password: SecretStr = Field(repr=False, exclude=True)
+    app_db_user: str = Field(pattern=r"^[a-z_][a-z0-9_]{0,62}$")
+    app_db_password: SecretStr = Field(repr=False, exclude=True)
 
     ollama_base_url: AnyHttpUrl = AnyHttpUrl("http://127.0.0.1:11434")
     ollama_model: NonEmpty | None = None
     ollama_embedding_model: NonEmpty | None = None
 
-    @field_validator("postgres_db", "postgres_user")
+    @field_validator("postgres_db")
     @classmethod
-    def validate_database_name_or_user(cls, value: str) -> str:
+    def validate_database_name(cls, value: str) -> str:
         if not value or value != value.strip():
             raise ValueError("Use a nonempty name without surrounding whitespace")
         return value
 
-    @field_validator("postgres_password")
+    @field_validator("app_db_password")
     @classmethod
     def require_password(cls, value: SecretStr) -> SecretStr:
         if not value.get_secret_value().strip():
-            raise ValueError("POSTGRES_PASSWORD must not be blank")
+            raise ValueError("APP_DB_PASSWORD must not be blank")
         return value
 
     @field_validator("ollama_base_url")
@@ -78,9 +79,26 @@ class Settings(BaseSettings):
         """Build a driver URL without interpolating or logging the password."""
         return URL.create(
             "postgresql+psycopg",
-            username=self.postgres_user,
-            password=self.postgres_password.get_secret_value(),
+            username=self.app_db_user,
+            password=self.app_db_password.get_secret_value(),
             host="127.0.0.1",
             port=5432,
             database=self.postgres_db,
+        )
+
+
+class AdminSettings(Settings):
+    """Only administrative commands load the Compose credentials."""
+
+    postgres_user: NonEmpty
+    postgres_password: SecretStr = Field(repr=False, exclude=True)
+
+    @property
+    def admin_url(self) -> URL:
+        if self.postgres_user == self.app_db_user or self.postgres_password == self.app_db_password:
+            raise ValueError("Use separate administrative and application credentials")
+        if not self.postgres_password.get_secret_value().strip():
+            raise ValueError("POSTGRES_PASSWORD must not be blank")
+        return self.database_url.set(
+            username=self.postgres_user, password=self.postgres_password.get_secret_value()
         )

@@ -1,13 +1,17 @@
+import socket
+
 import pytest
 from fastapi.testclient import TestClient
+
+from app.api.application import create_app
+from app.core.config import Settings
 
 
 def test_health_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APP_NAME", "Test API")
     monkeypatch.setenv("CORS_ORIGINS", '["http://localhost:4000"]')
     monkeypatch.setenv("OLLAMA_BASE_URL", "http://127.0.0.1:1")
-    # Load the ASGI entry point only after the isolated environment is in place.
-    from app.main import app
+    app = create_app(Settings())
 
     assert app.title == "Test API"
     with TestClient(app) as client:
@@ -17,3 +21,17 @@ def test_health_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
         assert response.headers["access-control-allow-origin"] == "http://localhost:4000"
         denied = client.get("/health", headers={"Origin": "http://localhost:3000"})
         assert "access-control-allow-origin" not in denied.headers
+
+
+def test_unavailable_database_keeps_health_independent(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Reserve a local port without listening. Never interrupt the development server.
+    with socket.socket() as unused:
+        unused.bind(("127.0.0.1", 0))
+        settings = Settings()
+        offline = settings.database_url.set(port=unused.getsockname()[1])
+        monkeypatch.setattr(Settings, "database_url", property(lambda self: offline))
+        with TestClient(create_app(settings)) as client:
+            response = client.get("/ready")
+            assert response.status_code == 503
+            assert response.json() == {"detail": "Database unavailable"}
+            assert client.get("/health").status_code == 200

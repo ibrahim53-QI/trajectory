@@ -4,8 +4,8 @@ Trajectory is a local-first project for self-directed learners preparing for
 early-career software and AI engineering roles in India. The goal is to connect
 job requirements with evidence of skill, practice plans and feedback.
 
-Today you can run a dashboard prototype, a FastAPI health endpoint and local
-PostgreSQL. The [project state](docs/PROJECT_STATE.md) records what works,
+The API checks local PostgreSQL readiness. The dashboard remains a prototype.
+The [project state](docs/PROJECT_STATE.md) records what works,
 what has been verified and which work is authorized. Read the
 [product requirements](docs/01_PRODUCT_REQUIREMENTS.md) for the intended user
 journey and [AGENTS.md](AGENTS.md) before making changes.
@@ -28,10 +28,9 @@ journey and [AGENTS.md](AGENTS.md) before making changes.
   [Dependencies](backend/pyproject.toml) include SQLAlchemy, psycopg and Alembic.
 - [Infrastructure](infrastructure/compose.yaml) runs PostgreSQL with pgvector.
 - [Architecture](docs/02_SYSTEM_ARCHITECTURE.md) explains the component
-  boundaries and decisions. The Ollama adapter, shadcn/ui and Playwright are
-  planned options outside the current implementation.
+  boundaries and decisions.
 
-## Local development (M0.2)
+## Local development
 
 Start each command block in the repository root, the directory containing
 `AGENTS.md`. Examples use PowerShell. The first install and image pull need
@@ -61,7 +60,28 @@ from secrets import token_hex
 
 template = Path(".env.example").read_text(encoding="utf-8")
 with Path(".env").open("x", encoding="utf-8") as env:
-    env.write(template.replace("POSTGRES_PASSWORD=", "POSTGRES_PASSWORD=" + token_hex(32)))
+    for key in ("POSTGRES_PASSWORD", "APP_DB_PASSWORD"):
+        template = template.replace(key + "=", key + "=" + token_hex(32))
+    env.write(template)
+'@ | uv run --python 3.12.14 python -
+```
+
+**Upgrading an existing M0.2 volume** — keep the root `.env` and all three
+`POSTGRES_*` values unchanged. Run this once from the root to append a new
+API login. Then run the migration and provisioning commands below. This does
+not rotate any existing password.
+
+```powershell
+@'
+from pathlib import Path
+from secrets import token_hex
+
+path = Path(".env")
+keys = {line.partition("=")[0].strip() for line in path.read_text(encoding="utf-8").splitlines()}
+if keys & {"APP_DB_USER", "APP_DB_PASSWORD"}:
+    raise SystemExit("Runtime settings already present. Preserve the existing credentials.")
+with path.open("a", encoding="utf-8") as env:
+    env.write("\nAPP_DB_USER=trajectory_app\nAPP_DB_PASSWORD=" + token_hex(32) + "\n")
 '@ | uv run --python 3.12.14 python -
 ```
 
@@ -73,18 +93,21 @@ share the contents of `.env`.
 
 | Setting | Behavior |
 | --- | --- |
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Required by the API and Compose. The example uses `trajectory` for both database and user and leaves the password blank. |
+| `POSTGRES_DB` | Shared database name. The example uses `trajectory`. |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD` | Existing Compose bootstrap login, reserved for provisioning, migrations and disposable test setup. |
+| `APP_DB_USER`, `APP_DB_PASSWORD` | Separate restricted API login. Use a lowercase PostgreSQL identifier and a unique random password. |
 | `APP_NAME`, `APP_ENV`, `DEBUG` | The API title defaults to Trajectory API. The environment is `development`, `test` or `production`. Debug defaults to false. |
 | `API_HOST`, `API_PORT`, `LOG_LEVEL` | The Python launcher defaults to `127.0.0.1`, `8000` and `info`. Levels are `debug`, `info`, `warning`, `error` and `critical`. |
 | `CORS_ORIGINS` | JSON array of exact HTTP(S) origins. Defaults allow localhost and 127.0.0.1 on port 3000. Use `[]` to disable cross-origin access. |
 | `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_EMBEDDING_MODEL` | The endpoint defaults to `http://127.0.0.1:11434`. Omit credentials, query and fragment. Leave model names unset until needed. |
 
 The backend builds `Settings().database_url` as a SQLAlchemy
-`postgresql+psycopg` URL for `127.0.0.1:5432`. Use the three PostgreSQL
-values above in a desktop SQL client. Avoid surrounding whitespace in the
-user and database names. Remove any old `DATABASE_URL` entry
-from the root file to avoid duplicate credentials. The settings loader
-rejects unknown file keys. Keep frontend settings separate.
+`postgresql+psycopg` URL for `127.0.0.1:5432` using only the runtime login.
+Settings consumes recognized keys only. Administration commands use
+`AdminSettings().admin_url`. Keep both passwords out of frontend settings.
+Remove any legacy `DATABASE_URL` entry. To run the API without an admin
+credential file, supply the database name and runtime credentials via the
+process environment and keep the admin file outside the checkout.
 
 ### Start and verify PostgreSQL
 
@@ -100,41 +123,63 @@ docker compose --env-file .env -f infrastructure/compose.yaml port postgres 5432
 ```
 
 Expect `healthy` and only `127.0.0.1:5432`. The container runs
-`pg_isready` over TCP. Verify authentication separately through the host
-port with the API's settings. The following block installs the locked
-backend packages and enables the bundled vector extension once per database.
+`pg_isready` over TCP. Check application connectivity separately via `/ready`.
+
+### Apply migrations and provision the runtime login
+
+Run this on a fresh database or when upgrading an older checkout. Use the original
+Compose owner. Stop if a command fails. Before upgrading a database containing
+personal data, take a backup and verify it in a separate database.
 
 ```powershell
 cd backend
 uv sync --locked
-@'
-from sqlalchemy import create_engine
-from app.core.config import Settings
-
-with create_engine(Settings().database_url).begin() as db:
-    print(db.exec_driver_sql("SELECT current_database(), current_user, 1").one())
-    db.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS vector")
-    print(db.exec_driver_sql("SELECT oid, extversion FROM pg_extension WHERE extname='vector'").one())
-'@ | uv run --locked python -
+uv run --locked alembic upgrade head
+uv run --locked python -m app.database.provision
+uv run --locked alembic current
+uv run --locked alembic check
 ```
 
-For a persistence check, record the extension ID and version. Restart the
-container, wait for health and read the existing entry without recreating it.
+Revision `0001` creates the `trajectory` schema. Alembic tracks revisions in `public.alembic_version`.
+Expect `0001 (head)`. Provisioning enables
+pgvector if needed, creates a restricted login if absent and grants schema
+usage, table reads and writes, and sequence access. Default privileges cover
+future objects created in that schema by this same migration owner.
+Setup can be repeated. An existing login must
+authenticate with the configured password. Setup never resets credentials.
+
+For future changes, register models with [Base](backend/app/database/base.py)
+and import them in [Alembic](backend/alembic/env.py) before autogeneration.
+Review generated operations, especially data loss and grants. Use
+`uv run --locked alembic history` from `backend/` to inspect revisions.
+Practice downgrade and re-upgrade only in disposable databases. The initial
+downgrade refuses to drop a nonempty schema and leaves pgvector alone.
+
+### Sessions and integration tests
+
+[The application](backend/app/api/application.py) creates one synchronous
+psycopg engine per app, opens connections lazily and disposes its pool at
+shutdown. Inject a SQLAlchemy `Session` via `Depends(get_session)` from
+[the session module](backend/app/database/session.py). Begin each write use
+case with `with session.begin():` before its first query. A successful block
+commits. Exceptions roll it back. Share that session across the operation.
+The request dependency closes the session and discards unfinished work.
+It never implicitly commits at response time.
+
+Default tests use isolated settings. To include live database checks, use
+the local Compose cluster and bootstrap credentials with permission to create
+databases and roles. Run from the project root.
 
 ```powershell
-docker compose --env-file .env -f infrastructure/compose.yaml restart postgres
-docker compose --env-file .env -f infrastructure/compose.yaml up -d --wait postgres
 cd backend
-@'
-from sqlalchemy import create_engine
-from app.core.config import Settings
-
-with create_engine(Settings().database_url).connect() as db:
-    print(db.exec_driver_sql("SELECT oid, extversion FROM pg_extension WHERE extname='vector'").one())
-'@ | uv run --locked python -
+uv run --locked pytest --integration -q
 ```
 
-Both results should match. No application tables or migrations are required.
+The suite connects to the maintenance database `postgres` to create a unique
+`trajectory_test_` database. It performs migration cycling, grants and
+transaction checks there with a temporary `test_app_` login. Cleanup removes
+only the database and login created by that run. If interrupted, inspect
+leftovers by exact name before any cleanup. Never reset the development volume.
 
 ### Run and test the API
 
@@ -148,10 +193,12 @@ uv run --locked ruff format --check .
 uv run --locked python -m app.main
 ```
 
-Open [API health](http://127.0.0.1:8000/health) at the default address.
-It checks the API process only. The API validates database settings on
-startup without opening a connection. Tests use isolated settings and can
-run without a local `.env`, Docker or Ollama. Stop Uvicorn with Ctrl+C.
+Open [API health](http://127.0.0.1:8000/health) and
+[database readiness](http://127.0.0.1:8000/ready). Health checks only the API
+process. Startup validates settings without connecting. Readiness returns 200
+when the runtime login can use the application schema.
+It returns 503 for an unavailable database, a privileged login or missing
+schema access. Use Alembic to verify the exact revision. Stop Uvicorn with Ctrl+C.
 
 ### Storage and shutdown
 
@@ -174,6 +221,9 @@ docker compose --env-file .env -f infrastructure/compose.yaml stop postgres
 
 - **Engine unavailable** — start Docker Desktop, select Linux containers and
   retry `docker version` until it reports a server.
+- **Readiness returns 503** — check Compose health and the migration revision,
+  verify the runtime login and rerun provisioning. Never substitute the
+  administrator credentials for the application login.
 - **Missing settings or login failure** — check the root file and shell
   overrides. The image uses the credentials to initialize an empty volume.
   Editing the file does not change an existing role's password. Restore
@@ -203,7 +253,7 @@ npm run build
 npm run dev -- --hostname 127.0.0.1
 ```
 
-Open [the dashboard](http://localhost:3000). Stop the server with Ctrl+C
+Open [the dashboard](http://127.0.0.1:3000). Stop the server with Ctrl+C
 before building again since both commands write to `.next`.
 
 ### Updating dependencies

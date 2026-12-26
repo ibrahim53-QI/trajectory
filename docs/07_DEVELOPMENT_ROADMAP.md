@@ -10,9 +10,8 @@ before starting implementation.
   health, locked dependencies, linting, tests and local startup.
 - **M0.2** — centralized settings, local credential handling, Compose,
   PostgreSQL health and persistence verification, and setup documentation.
-- **M0.3** — intended database foundation and migration work. Define the
-  initial migration scope before selecting records from the
-  [logical schema](03_DATABASE_DESIGN.md).
+- **M0.3** — synchronous persistence, restricted runtime permissions, readiness,
+  isolated database tests and a schema-only Alembic baseline.
 
 ## M1 Career intelligence
 Career goal profile, job posting import, source provenance, extraction schema, role/skill normalization, market dashboard.
