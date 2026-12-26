@@ -4,7 +4,8 @@ Trajectory is a local-first project for self-directed learners preparing for
 early-career software and AI engineering roles in India. The goal is to connect
 job requirements with evidence of skill, practice plans and feedback.
 
-The API checks local PostgreSQL readiness. The dashboard remains a prototype.
+The dashboard saves a single learner's career goals through FastAPI to local
+PostgreSQL.
 The [project state](docs/PROJECT_STATE.md) records what works,
 what has been verified and which work is authorized. Read the
 [product requirements](docs/01_PRODUCT_REQUIREMENTS.md) for the intended user
@@ -28,7 +29,7 @@ journey and [AGENTS.md](AGENTS.md) before making changes.
   [Dependencies](backend/pyproject.toml) include SQLAlchemy, psycopg and Alembic.
 - [Infrastructure](infrastructure/compose.yaml) runs PostgreSQL with pgvector.
 - [Architecture](docs/02_SYSTEM_ARCHITECTURE.md) explains the component
-  boundaries and decisions.
+  boundaries and decisions. The browser suite uses Playwright Core with Chrome.
 
 ## Local development
 
@@ -140,8 +141,10 @@ uv run --locked alembic current
 uv run --locked alembic check
 ```
 
-Revision `0001` creates the `trajectory` schema. Alembic tracks revisions in `public.alembic_version`.
-Expect `0001 (head)`. Provisioning enables
+Revision `0001` creates the `trajectory` schema. Revision `0002` adds
+`trajectory.career_goals`. Alembic tracks revisions in `public.alembic_version`.
+Revision `0003` adds soft deletion.
+Expect `0003 (head)`. Provisioning enables
 pgvector if needed, creates a restricted login if absent and grants schema
 usage, table reads and writes, and sequence access. Default privileges cover
 future objects created in that schema by this same migration owner.
@@ -152,7 +155,9 @@ For future changes, register models with [Base](backend/app/database/base.py)
 and import them in [Alembic](backend/alembic/env.py) before autogeneration.
 Review generated operations, especially data loss and grants. Use
 `uv run --locked alembic history` from `backend/` to inspect revisions.
-Practice downgrade and re-upgrade only in disposable databases. The initial
+Practice downgrade and re-upgrade only in disposable databases. Downgrading
+`0003` refuses to expose deleted goals. Downgrading
+`0002` drops the goals table and all its data. The initial
 downgrade refuses to drop a nonempty schema and leaves pgvector alone.
 
 ### Sessions and integration tests
@@ -196,7 +201,7 @@ uv run --locked python -m app.main
 Open [API health](http://127.0.0.1:8000/health) and
 [database readiness](http://127.0.0.1:8000/ready). Health checks only the API
 process. Startup validates settings without connecting. Readiness returns 200
-when the runtime login can use the application schema.
+when the runtime login can read the mapped application tables and columns.
 It returns 503 for an unavailable database, a privileged login or missing
 schema access. Use Alembic to verify the exact revision. Stop Uvicorn with Ctrl+C.
 
@@ -219,6 +224,14 @@ docker compose --env-file .env -f infrastructure/compose.yaml stop postgres
 
 ### Troubleshooting
 
+- **Dashboard offline** — check `http://127.0.0.1:8000/health` first. If it
+  cannot connect, start the API in its own terminal and check the configured
+  port. If health works, check `/ready`. A 503 means the API is running but
+  storage is unavailable. Start Docker Desktop, run the Compose startup
+  command and check migrations and provisioning. Use **Retry** after recovery.
+  If both checks pass, verify the public API origin, restart or rebuild Next.js
+  after changing it, and check the browser port (Next.js may select 3001 if
+  3000 is occupied).
 - **Engine unavailable** — start Docker Desktop, select Linux containers and
   retry `docker version` until it reports a server.
 - **Readiness returns 503** — check Compose health and the migration revision,
@@ -255,6 +268,57 @@ npm run dev -- --hostname 127.0.0.1
 
 Open [the dashboard](http://127.0.0.1:3000). Stop the server with Ctrl+C
 before building again since both commands write to `.next`.
+
+### Career goals
+
+Start both servers and choose **Configure career goal** on the dashboard.
+The [browser client](frontend/lib/goals.ts) uses `http://127.0.0.1:8000`.
+For a different backend origin, set `NEXT_PUBLIC_API_BASE_URL` in the frontend
+shell before starting or building Next.js. Keep database credentials out of
+public variables. Allow the frontend origin in the API's `CORS_ORIGINS`.
+
+Enter a title (1–120 characters), role (1–100), weekly hours (0.5–168 in
+half-hour steps) and a future calendar date measured on the local API host.
+Description is optional (up to 2,000 characters). **Edit goal** saves only
+changed fields. Select a status and confirm the action to change the lifecycle.
+
+| Route | Behavior |
+| --- | --- |
+| `GET /api/v1/goals` | Lists the open goal first, then previous goals newest first. An empty workspace returns `[]`. |
+| `POST /api/v1/goals` | Creates an active goal (201). |
+| `GET /api/v1/goals/current` | Returns the latest goal, including a closed one until replaced (200), or 404 for an empty workspace. |
+| `GET /api/v1/goals/{goal_id}` | Retrieves a saved goal by UUID, including archived goals. |
+| `PATCH /api/v1/goals/{goal_id}` | Returns the updated goal (200). Send `description: null` to clear the description. |
+| `DELETE /api/v1/goals/{goal_id}` | Soft-deletes the goal (204). Subsequent reads and edits return 404. |
+
+Active goals can be paused, completed or archived. Resume a paused goal before
+completing it, or archive it directly. One active or paused goal is allowed.
+Completion and archival free the slot for a new goal. Closed details are
+read-only. The API also allows completed goals to be archived. There is no
+permanent delete action. **Previous goals** shows older records. **Delete goal**
+requires confirmation and removes the goal from normal reads, including history.
+The database retains the archived row with a deletion timestamp. The UI has no undo.
+Errors include a `detail` message with 404 for a
+missing goal, 409 for a lifecycle conflict, 422 for invalid input or 503
+for a database failure.
+
+### Browser verification
+
+Install Google Chrome, use the pinned Node and npm versions and run `npm ci`
+and `npm run build` in `frontend/` using the default backend address. Leave
+ports 3000 and 8000 free. Keep the local Compose database running.
+From the project root run
+
+```powershell
+cd backend
+uv run --locked pytest --integration tests/browser_goals.py -q -s
+```
+
+This explicit test uses Playwright Core with installed Chrome. It starts and
+stops the production frontend and API twice against a disposable database.
+It checks loading, failed requests, retry, validation, creation, refresh,
+keyboard editing, persistence after server restarts, status changes and
+replacement, previous goals and confirmed deletion at mobile width.
 
 ### Updating dependencies
 

@@ -1,6 +1,6 @@
 # Trajectory project state
 
-**Implementation baseline** — M0.3 database foundation through revision `0001`.
+**Implementation baseline** — M0.4 career goals and history through revision `0003`.
 [Setup and commands](../README.md) · [Agent instructions](../AGENTS.md) ·
 [Roadmap](07_DEVELOPMENT_ROADMAP.md)
 
@@ -8,16 +8,18 @@
 
 - **Foundation** — M0.1 established the
   skeleton and M0.2 delivered configuration and local infrastructure. M0.3
-  adds the database foundation.
+  adds the database foundation. M0.4 delivers career goal management.
 
 ## What runs today
 
-The dashboard remains a prototype. The API starts independently of PostgreSQL.
+The dashboard reads, creates and edits goals through the restricted PostgreSQL
+login via FastAPI. The API starts independently of database availability.
 
 | Component | Implementation evidence | Boundary today |
 | --- | --- | --- |
-| Web | [Home page](../frontend/app/page.tsx), [dashboard](../frontend/components/dashboard.tsx), [3D orbit](../frontend/components/career-orbit.tsx) | Next.js 15 and React 19 render a prototype with a dynamically imported Three.js scene. The date, sample tasks, metrics and “LIVE MODEL” label are static. Navigation and goal/plan controls lack working flows. No API calls. |
-| API | [FastAPI entry point](../backend/app/main.py), [factory](../backend/app/api/application.py) | `GET /health` reports process health. `GET /ready` checks database connectivity and application schema usage. CORS is configured. |
+| Web | [Dashboard](../frontend/components/dashboard.tsx), [goal form](../frontend/components/goal-card.tsx), [client](../frontend/lib/api.ts) | Goal creation, editing, history and confirmed soft deletion. |
+| Goals | [Routes](../backend/app/api/goals.py), [schemas](../backend/app/schemas/goal.py), [service](../backend/app/services/goals.py), [migration](../backend/alembic/versions/0002_career_goals.py) | One open goal per local workspace. Closed goals are retained. See the [API contract](../README.md#career-goals). |
+| API | [FastAPI entry point](../backend/app/main.py), [factory](../backend/app/api/application.py) | `GET /health` reports process health. `GET /ready` checks database connectivity and read access to mapped tables and columns. CORS is configured. |
 | Configuration | [Settings](../backend/app/core/config.py), [template](../.env.example) | The API uses a restricted login. Alembic and provisioning use separate administrator credentials. Ollama fields provide configuration only. |
 | Persistence | [Sessions](../backend/app/database/session.py), [Base](../backend/app/database/base.py), [migration](../backend/alembic/versions/0001_database_foundation.py) | Synchronous SQLAlchemy with psycopg, request-scoped sessions, explicit transaction blocks and a dedicated application schema. |
 | Local database | [Compose](../infrastructure/compose.yaml) | A single PostgreSQL 17 service uses a pgvector image, loopback port 5432, a named volume and a TCP readiness check. Run the [README setup](../README.md#start-and-verify-postgresql) to enable the extension per database. |
@@ -25,7 +27,7 @@ The dashboard remains a prototype. The API starts independently of PostgreSQL.
 ## Missing functionality
 
 - The broader [product journey](01_PRODUCT_REQUIREMENTS.md) remains planned, including
-  goal capture, compensation and location preferences, market ingestion, evidence-backed skill mapping, learning resources, planning,
+  compensation and location preferences, market ingestion, evidence-backed skill mapping, learning resources, planning,
   assessments, interviews and progress tracking. There is no authentication
   flow, model adapter, embedding pipeline or isolated code runner.
 - There is no product evaluation corpus.
@@ -39,6 +41,8 @@ availability before relying on it.
 
 | Evidence | Result and limits |
 | --- | --- |
+| M0.4 [goal tests](../backend/tests/test_goals.py) | 48 default tests passed. All 57 passed with PostgreSQL integration enabled, including migration cycling, validation, status transitions, constraints and rollback. Development database at `0002` with no Alembic drift. Ruff lint and formatting passed. |
+| M0.4 [browser check](../backend/tests/browser_goals.py) | One separate Chrome test passed on an isolated database, including failure recovery, refresh, both server restarts, editing, completion and archival. TypeScript, lint and production build passed. |
 | M0.3 [backend tests](../backend/tests/) | 24 default tests passed. With `--integration`, 31 passed including disposable migration upgrade, downgrade and re-upgrade, runtime permission checks, transaction rollback and request cleanup. Ruff lint and format passed. |
 | M0.3 local database | Revision `0001` applied, pgvector retained, restricted role verified and both API checks returned 200. A refused database connection produced readiness 503 and health 200 in testing. |
 | M0.2 manual API and database checks | The API returned HTTP 200 with Ollama unreachable. Compose rejected empty required values. A host SQLAlchemy connection authenticated, ran SQL and enabled pgvector. The same extension ID and version were observed after container restart. This tested extension persistence only. |

@@ -1,15 +1,19 @@
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import text
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.api.goals import router as goals_router
 from app.core.config import Settings
 from app.database.session import get_session, runtime_engine, session_factory
+from app.models.goal import CareerGoal
+from app.services.goals import GoalConflict, GoalMissing
 
 
 def create_app(settings: Settings) -> FastAPI:
@@ -30,6 +34,21 @@ def create_app(settings: Settings) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.session_factory = session_factory(engine)
+    app.include_router(goals_router)
+
+    @app.exception_handler(GoalMissing)
+    async def missing(_, exc: GoalMissing):
+        return JSONResponse({"detail": "Career goal not found."}, status_code=404)
+
+    @app.exception_handler(GoalConflict)
+    async def conflict(_, exc: GoalConflict):
+        return JSONResponse({"detail": str(exc)}, status_code=409)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(_, exc: RequestValidationError):
+        error = exc.errors()[0]
+        field = str(error["loc"][-1]).replace("_", " ")
+        return JSONResponse({"detail": f"{field}: {error['msg']}"}, status_code=422)
 
     @app.exception_handler(SQLAlchemyError)
     async def unavailable(_, exc: SQLAlchemyError):
@@ -49,8 +68,8 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/ready", tags=["system"])
     def ready(session: Annotated[Session, Depends(get_session)]) -> dict[str, str]:
-        if not session.scalar(text("SELECT has_schema_privilege('trajectory', 'USAGE')")):
-            raise HTTPException(status_code=503, detail="Database unavailable")
+        # Check table access and mapped columns even in an empty workspace.
+        session.execute(select(CareerGoal).limit(0))
         return {"status": "ready"}
 
     return app

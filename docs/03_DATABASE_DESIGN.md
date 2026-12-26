@@ -3,7 +3,18 @@
 These candidate records describe the target domain. Check [project state](PROJECT_STATE.md)
 for implemented persistence and the scope of any approved migration work.
 
-## Identity and goals
+## Implemented through revision 0003
+
+[CareerGoal](../backend/app/models/goal.py) uses the single local workspace.
+`trajectory.career_goals` stores a UUID, title, free-text target role, weekly
+hours, target date, optional description, status and creation/update timestamps.
+The partial unique index reserves one slot across active and paused rows.
+Closed records are retained. A deletion archives the goal and sets `deleted_at`
+in one transaction. Only rows without a deletion timestamp are visible.
+See [goal behavior](../README.md#career-goals).
+
+## Proposed identity and goal extensions
+
 - users(id, created_at, display_name, timezone)
 - user_preferences(user_id, available_hours_per_week, preferred_languages, learning_preferences)
 - career_goals(id, user_id, target_comp_min, target_comp_max, currency, location, target_date, experience_band, status)

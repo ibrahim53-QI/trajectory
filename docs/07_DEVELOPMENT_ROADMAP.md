@@ -12,6 +12,8 @@ before starting implementation.
   PostgreSQL health and persistence verification, and setup documentation.
 - **M0.3** — synchronous persistence, restricted runtime permissions, readiness,
   isolated database tests and a schema-only Alembic baseline.
+- **M0.4** — single-user career goal creation, retrieval, editing and lifecycle
+  changes through the dashboard, FastAPI and PostgreSQL.
 
 ## M1 Career intelligence
 Career goal profile, job posting import, source provenance, extraction schema, role/skill normalization, market dashboard.

@@ -34,4 +34,21 @@ def test_unavailable_database_keeps_health_independent(monkeypatch: pytest.Monke
             response = client.get("/ready")
             assert response.status_code == 503
             assert response.json() == {"detail": "Database unavailable"}
+            failed = client.get(
+                "/api/v1/goals/current", headers={"Origin": "http://localhost:3000"}
+            )
+            assert failed.status_code == 503
+            assert failed.json() == response.json()
+            assert failed.headers["access-control-allow-origin"] == "http://localhost:3000"
             assert client.get("/health").status_code == 200
+
+
+def test_goal_cors_preflight():
+    with TestClient(create_app(Settings())) as client:
+        headers = {
+            "Origin": "http://127.0.0.1:3000",
+            "Access-Control-Request-Method": "DELETE",
+        }
+        assert client.options("/api/v1/goals", headers=headers).status_code == 200
+        headers["Origin"] = "http://localhost:3001"
+        assert client.options("/api/v1/goals", headers=headers).status_code == 400
