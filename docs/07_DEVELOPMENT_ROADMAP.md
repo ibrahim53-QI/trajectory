@@ -1,7 +1,18 @@
 # Development Roadmap
 
+This roadmap describes sequencing and acceptance criteria. Check
+[project state](PROJECT_STATE.md) for verified progress and authorization
+before starting implementation.
+
 ## M0 Engineering foundation
-Repository, frontend/backend skeleton, database, migrations, health checks, linting, tests, local startup documentation.
+
+- **M0.1** — repository baseline, frontend and backend skeletons, API process
+  health, locked dependencies, linting, tests and local startup.
+- **M0.2** — centralized settings, local credential handling, Compose,
+  PostgreSQL health and persistence verification, and setup documentation.
+- **M0.3** — intended database foundation and migration work. Define the
+  initial migration scope before selecting records from the
+  [logical schema](03_DATABASE_DESIGN.md).
 
 ## M1 Career intelligence
 Career goal profile, job posting import, source provenance, extraction schema, role/skill normalization, market dashboard.
@@ -18,7 +29,7 @@ Question bank, timed tests, deterministic grading, safe coding sandbox, text moc
 ## M5 Adaptive analytics
 Weekly/monthly/quarterly reports, retention checks, adaptive plan proposals, regression suite, observability.
 
-## M0 acceptance criteria
+## M0 acceptance criteria across all foundation milestones
 - Frontend and backend start from documented commands.
 - PostgreSQL starts through Docker Compose.
 - API health endpoint responds.

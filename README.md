@@ -1,8 +1,14 @@
 # Trajectory
 
-An AI-powered personal career intelligence and development system.
+Trajectory is a local-first project for self-directed learners preparing for
+early-career software and AI engineering roles in India. The goal is to connect
+job requirements with evidence of skill, practice plans and feedback.
 
-Trajectory turns a career objective into an evidence-backed pathway: market discovery, role and skill intelligence, learning resources, adaptive planning, assessments, mock interviews, and longitudinal progress analysis.
+Today you can run a dashboard prototype, a FastAPI health endpoint and local
+PostgreSQL. The [project state](docs/PROJECT_STATE.md) records what works,
+what has been verified and which work is authorized. Read the
+[product requirements](docs/01_PRODUCT_REQUIREMENTS.md) for the intended user
+journey and [AGENTS.md](AGENTS.md) before making changes.
 
 ## V1 principles
 
@@ -14,21 +20,16 @@ Trajectory turns a career objective into an evidence-backed pathway: market disc
 - Measure demonstrated capability, not content consumption.
 - High-quality, responsive UI with purposeful motion and optional 3D visualization; performance and accessibility come first.
 
-## Planned stack
+## Repository guide
 
-- Frontend: Next.js, TypeScript, Tailwind CSS, shadcn/ui, Motion, React Three Fiber.
-- Backend: Python, FastAPI, Pydantic, SQLAlchemy, Alembic.
-- Data: PostgreSQL + pgvector.
-- Local inference: Ollama, behind a provider adapter.
-- Tests: Pytest, Playwright.
-- Local infrastructure: Docker Compose.
-
-## Repository
-
-- `frontend/`: web application.
-- `backend/`: API and domain logic.
-- `docs/`: product, architecture, security, evaluation, and decisions.
-- `infrastructure/`: local infrastructure configuration.
+- [Frontend](frontend/) uses Next.js, TypeScript, Tailwind CSS, Framer Motion
+  and React Three Fiber. See the [package scripts](frontend/package.json).
+- [Backend](backend/) uses Python, FastAPI, Pydantic Settings and pytest.
+  [Dependencies](backend/pyproject.toml) include SQLAlchemy, psycopg and Alembic.
+- [Infrastructure](infrastructure/compose.yaml) runs PostgreSQL with pgvector.
+- [Architecture](docs/02_SYSTEM_ARCHITECTURE.md) explains the component
+  boundaries and decisions. The Ollama adapter, shadcn/ui and Playwright are
+  planned options outside the current implementation.
 
 ## Local development (M0.2)
 

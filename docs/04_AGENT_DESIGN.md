@@ -1,5 +1,9 @@
 # AI and Agent Design
 
+This is the planned product behavior for bounded model calls. See
+[project state](PROJECT_STATE.md) for integration status and
+[AGENTS.md](../AGENTS.md) for instructions to coding agents.
+
 ## Principle
 Workflow-first, bounded model calls. The LLM is not the source of truth and cannot bypass application validation.
 

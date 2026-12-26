@@ -1,5 +1,8 @@
 # Database Design (initial logical schema)
 
+These candidate records describe the target domain. Check [project state](PROJECT_STATE.md)
+for implemented persistence and the scope of any approved migration work.
+
 ## Identity and goals
 - users(id, created_at, display_name, timezone)
 - user_preferences(user_id, available_hours_per_week, preferred_languages, learning_preferences)
