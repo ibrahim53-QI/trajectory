@@ -33,6 +33,7 @@ export default function RoleIntelligence({ catalog, targetId, canSelect, onSelec
           <p>{selected.description}</p>
           {selected.id === targetId ? <>
             <p className="role-target">Linked to your current goal</p>
+            <a className="profile-link" href="#skills">Compare my skills ↓</a>
           </>
             : <button className="primary-button" disabled={!canSelect} onClick={() => onSelect(selected)}>Use as target role</button>}
           <div aria-live="polite">

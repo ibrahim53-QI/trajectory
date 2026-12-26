@@ -1,6 +1,7 @@
 # Trajectory project state
 
-**Implementation baseline** — M0.5 curated roles and skills through revision `0004`.
+**Implementation baseline** — M1.1 personal skill profiles and gap analysis through
+revision `0005` in the working tree on top of M0.2 (`558fc91`).
 [Setup and commands](../README.md) · [Agent instructions](../AGENTS.md) ·
 [Roadmap](07_DEVELOPMENT_ROADMAP.md)
 
@@ -10,7 +11,9 @@
   skeleton and M0.2 delivered configuration and local infrastructure. M0.3
   adds the database foundation. M0.4 delivers career goal management.
 - **Current scope** — local reliability, goal history and soft deletion, curated
-  roles, skills, requirements and goal links.
+  roles, skills, requirements, goal links, self-report history and deterministic
+  comparisons for the active or paused target. Assessment, market ingestion,
+  planning and AI integrations remain future work.
 
 ## What runs today
 
@@ -21,6 +24,7 @@ login via FastAPI. The API starts independently of database availability.
 | --- | --- | --- |
 | Web | [Dashboard](../frontend/components/dashboard.tsx), [goal form](../frontend/components/goal-card.tsx), [client](../frontend/lib/api.ts) | Goal creation, editing, history and confirmed soft deletion. The map reflects the browsed role. The skill list works without 3D. |
 | Role intelligence | [Browser](../frontend/components/role-intelligence.tsx), [API](../backend/app/api/catalog.py), [migration](../backend/alembic/versions/0004_role_catalog.py) | Four curated roles, ten skills and nineteen links. Optional goal associations retain custom targets. No verified market data. |
+| Personal skills | [Profile](../frontend/components/skill-profile.tsx), [API](../backend/app/api/profile.py), [gap rules](../backend/app/services/gaps.py), [migration](../backend/alembic/versions/0005_skill_reports.py) | Ratings are unverified self-reports. Unknown values stay null. The [profile contract](../README.md#personal-skill-profile) describes history, version conflicts and priorities. |
 | Goals | [Routes](../backend/app/api/goals.py), [schemas](../backend/app/schemas/goal.py), [service](../backend/app/services/goals.py), [migration](../backend/alembic/versions/0002_career_goals.py) | One open goal per local workspace. Closed goals are retained. See the [API contract](../README.md#career-goals). |
 | API | [FastAPI entry point](../backend/app/main.py), [factory](../backend/app/api/application.py) | `GET /health` reports process health. `GET /ready` checks database connectivity and read access to mapped tables and columns. CORS is configured. |
 | Configuration | [Settings](../backend/app/core/config.py), [template](../.env.example) | The API uses a restricted login. Alembic and provisioning use separate administrator credentials. Ollama fields provide configuration only. |
@@ -44,6 +48,8 @@ availability before relying on it.
 
 | Evidence | Result and limits |
 | --- | --- |
+| M1.1 [backend](../backend/tests/test_profile.py) | 74 default tests passed with 16 skips. All 90 passed with PostgreSQL. Coverage includes conflicts, rollback, source and level constraints, append-only runtime permissions, history and signed gaps. Ruff and dependency checks passed. Revision `0005` has no Alembic drift. |
+| M1.1 [Chrome](../frontend/tests/goals.mjs) | Desktop and mobile workflow passed on disposable PostgreSQL, including goal lifecycle, failed save and retry, rating, refresh, gap change, history, restart, switching targets and clearing. Frontend lint, type check and production build passed. |
 | Revision `0004` [catalog tests](../backend/tests/test_catalog.py) and backend suite | 50 default tests passed, 12 integration skips. All 62 passed with PostgreSQL, including migration cycling, denied access, relationship constraints, goal links and soft deletion. Ruff and dependency checks passed. Local upgrade preserved original goal fields. Alembic reported no drift. |
 | Revision `0004` [browser suite](../frontend/tests/goals.mjs) | Chrome passed desktop and mobile flows with a disposable PostgreSQL database, including failure recovery, review and save of target roles, refresh, restarts, history and deletion. Lint, TypeScript and production build passed. |
 | M0.4 [goal tests](../backend/tests/test_goals.py) | 48 default tests passed. All 57 passed with PostgreSQL integration enabled, including migration cycling, validation, status transitions, constraints and rollback. Development database at `0002` with no Alembic drift. Ruff lint and formatting passed. |

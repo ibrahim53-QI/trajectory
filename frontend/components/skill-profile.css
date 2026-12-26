@@ -1,0 +1,45 @@
+#skills { scroll-margin-top: 20px; margin-bottom: 32px; }
+#skills p, .report-history { color: #b1b6ca; font-size: 13px; line-height: 1.55; }
+#skills p { margin: 5px 0; }
+.profile-link { display: inline-block; color: var(--purple); cursor: pointer; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.profile-intro, .rating { border: 1px solid var(--line); border-radius: 11px; padding: 18px; background: var(--panel); }
+.profile-intro { background: linear-gradient(130deg, #1b1b31, var(--panel)); }
+.profile-intro h3, .rating h3 { font: 650 18px/1.35 var(--display); margin: 5px 0; }
+.skill-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.skill-filters button { border-radius: 7px; padding: 8px 12px; font-size: 13px; border: 1px solid var(--line); cursor: pointer; }
+.skill-filters button[aria-pressed=true] { background: #b6a5ff18; border-color: #b6a5ff88; color: var(--purple); }
+#skills [role=alert] { color: #ffb3ad; }
+#skills .profile-notice { color: var(--mint); }
+#skills :focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+.rating { margin-top: 10px; }
+.rating-main { display: grid; grid-template-columns: 1fr 1.35fr minmax(155px, .75fr); gap: 22px; align-items: center; }
+.rating .eyebrow { color: #aab1c5; line-height: 1.5; }
+.comparison strong { display: block; color: var(--purple); font-size: 14px; }
+.comparison strong::first-letter { text-transform: uppercase; }
+.comparison [data-priority=high] { color: #f5cb90; }
+.comparison [data-priority=met] { color: var(--mint); }
+.level-track { display: flex; gap: 5px; margin: 10px 0; max-width: 240px; }
+.level-track i { flex: 1; height: 7px; background: #35394a; border-radius: 3px; }
+.level-track [data-filled=true] { background: var(--mint); }
+.level-track [data-target=true] { outline: 2px solid var(--purple); outline-offset: 1px; }
+.report-editor label { display: grid; gap: 5px; color: #ccd1e0; font-size: 12px; }
+.report-editor select { color-scheme: dark; width: 100%; min-width: 0; font-size: 14px; padding: 8px; border: 1px solid #43465d; border-radius: 6px; background: #121420; color: var(--text); }
+.report-editor .primary-button { width: 100%; justify-content: center; margin-top: 8px; height: 34px; font-size: 13px; }
+#skills button:disabled { cursor: default; opacity: .55; transform: none; }
+.report-history { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 8px; }
+.report-history li { display: flex; flex-wrap: wrap; gap: 6px 20px; padding: 6px 0; }
+.report-history strong { color: var(--text); }
+@media (max-width: 960px) {
+  .rating-main { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .report-editor { grid-column: 1/-1; display: flex; align-items: end; gap: 12px; }
+  .report-editor label { flex: 1; }
+  .report-editor select { font-size: 16px; }
+  .report-editor .primary-button { width: auto; height: 39px; }
+}
+@media (max-width: 580px) {
+  .rating-main { grid-template-columns: minmax(0, 1fr); }
+  .report-editor { display: block; }
+  .report-editor .primary-button { width: 100%; }
+  .report-history li { display: grid; }
+  .orbit-title p { font-size: 11px; }
+}

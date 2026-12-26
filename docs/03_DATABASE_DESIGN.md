@@ -3,7 +3,7 @@
 These candidate records describe the target domain. Check [project state](PROJECT_STATE.md)
 for implemented persistence and the scope of any approved migration work.
 
-## Implemented through revision 0004
+## Implemented through revision 0005
 
 [CareerGoal](../backend/app/models/goal.py) uses the single local workspace.
 `trajectory.career_goals` stores a UUID, title, free-text target role, weekly
@@ -23,6 +23,21 @@ lookups. Goals retain their free-text name alongside an optional indexed
 The [seed migration](../backend/alembic/versions/0004_role_catalog.py) owns
 these versioned examples. Public catalog routes only read them. Keep later job
 evidence and learner assessments separate from these suggestions.
+
+[SkillReport](../backend/app/models/profile.py) records each change in
+`trajectory.skill_reports`. The composite primary key indexes
+`(skill_id, source, version)`. A foreign key references `skills.id`, so one
+rating follows the learner across roles. Version starts at one. Source is
+restricted to `self_report`. Future evidence sources can have independent
+revision streams and provenance without changing existing self-reports.
+
+The nullable level accepts integers 1–5. No row means never reported. A null
+revision records a reset. Both read as unknown with no current evidence.
+The first and latest revision timestamps supply profile creation and update
+times. A skill row lock serializes writes and the service checks the expected
+version inside the transaction. Provisioning denies runtime updates and
+deletes on the history table. [Comparisons](../README.md#personal-skill-profile)
+are calculated on read and never stored as evidence.
 
 ## Proposed identity and goal extensions
 - users(id, created_at, display_name, timezone)

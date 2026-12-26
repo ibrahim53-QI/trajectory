@@ -6,6 +6,8 @@ job requirements with evidence of skill, practice plans and feedback.
 
 The dashboard saves a single learner's career goals through FastAPI to local
 PostgreSQL and links them to [curated role examples](#role-intelligence).
+The [skill profile](#personal-skill-profile) tracks self-reports and compares
+them with a saved target.
 The [project state](docs/PROJECT_STATE.md) records what works,
 what has been verified and which work is authorized. Read the
 [product requirements](docs/01_PRODUCT_REQUIREMENTS.md) for the intended user
@@ -145,7 +147,9 @@ Revision `0001` creates the `trajectory` schema. Revision `0002` adds
 `trajectory.career_goals`. Alembic tracks revisions in `public.alembic_version`.
 Revision `0003` adds soft deletion. Revision `0004` seeds the role catalog and
 adds an optional role link. Existing free-text targets stay unchanged.
-Expect `0004 (head)`. Provisioning enables
+Revision `0005` adds personal skill history without seeding learner data.
+Expect `0005 (head)`. Rerun provisioning after upgrading so the runtime
+login has only SELECT and INSERT on the history table. Provisioning enables
 pgvector if needed, creates a restricted login if absent and grants schema
 usage, table reads and writes, and sequence access. Default privileges cover
 future objects created in that schema by this same migration owner.
@@ -156,7 +160,8 @@ For future changes, register models with [Base](backend/app/database/base.py)
 and import them in [Alembic](backend/alembic/env.py) before autogeneration.
 Review generated operations, especially data loss and grants. Use
 `uv run --locked alembic history` from `backend/` to inspect revisions.
-Practice downgrade and re-upgrade only in disposable databases. Downgrading
+Practice downgrade and re-upgrade only in disposable databases. Revision
+`0005` refuses to downgrade if any personal history exists. Downgrading
 `0004` removes the catalog and refuses to discard goal links. Downgrading
 `0003` refuses to expose deleted goals. Downgrading
 `0002` drops the goals table and all its data. The initial
@@ -324,6 +329,47 @@ matching `target_role_id`. A PATCH with just the ID updates the name.
 A conflicting pair returns 409. A custom name alone or a null ID detaches
 the link. Other changes preserve it.
 
+### Personal skill profile
+
+Open **Skill profile** in the sidebar. Set a level and choose **Save level**.
+**View history** shows each revision, newest first. Select **Unknown** and
+**Clear level** to remove the current rating while keeping past entries.
+One profile covers all roles in this local workspace. Ratings are unverified
+self-reports. There are no assessment results or practical evidence records.
+
+For gap analysis, use **Role intelligence** to link a role to an active or
+paused goal and save the goal. **Target skills** shows only its requirements.
+**All skills** includes the rest of the catalog. Browsing roles alone leaves
+the saved target unchanged. Custom titles without a role link have no targets.
+
+| Level | Self-report | Example role label |
+| --- | --- | --- |
+| 1 | Beginner | |
+| 2 | Basic | foundation |
+| 3 | Intermediate | working |
+| 4 | Advanced | advanced |
+| 5 | Expert | |
+
+The [Python comparison](backend/app/services/gaps.py) subtracts the current
+level from the target. An unknown level yields a null gap and `unassessed`.
+A zero or negative gap yields `met` on the self-report scale. A positive
+required gap takes the role's importance (high, medium or low). A positive
+optional gap stays `optional`. Each result includes the reason. These
+judgments describe curated examples and do not establish readiness for a job.
+
+| Profile route | Result |
+| --- | --- |
+| `GET /api/v1/profile` | All catalog skills, latest levels, sources, versions, timestamps and applicable comparisons. |
+| `GET /api/v1/profile/target/gaps` | Only the saved target's skills and comparisons. Returns 404 without a linked open goal. |
+| `PUT /api/v1/profile/skills/{skill_id}` | Save a self-report and return the refreshed full profile. |
+| `GET /api/v1/profile/skills/{skill_id}/history` | Revisions for this skill, including clears. An untouched skill returns an empty list. |
+
+Send `{"level": 2, "expected_version": 0}` for a first report. On later
+writes use the version returned for that skill. Send JSON null for a clear.
+Submitting the current value at its current version adds no revision. A stale
+version returns 409. Reload the profile before retrying. Unknown skill IDs
+return 404. Invalid fields, types and out-of-range levels return 422.
+
 ### Browser verification
 
 Install Google Chrome, use the pinned Node and npm versions and run `npm ci`
@@ -342,6 +388,8 @@ It checks loading, failed requests, retry, validation, creation, refresh,
 keyboard editing, persistence after server restarts, status changes and
 replacement at mobile width. It also covers role selection, role and goal
 request failures, previous goals, confirmed deletion and persistence of links.
+The same test exercises self-report failure and retry, recalculation, reload,
+history, switching roles, and clearing a rating.
 
 ### Updating dependencies
 

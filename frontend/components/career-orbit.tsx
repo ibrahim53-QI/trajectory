@@ -23,7 +23,7 @@ function Core() {
   </mesh>;
 }
 
-export default function CareerOrbit({ skills }: { skills: { is_required: boolean }[] }) {
+export default function CareerOrbit({ skills }: { skills: { is_required: boolean; reported: boolean }[] }) {
   const [showScene, setShowScene] = useState(false);
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -51,7 +51,8 @@ export default function CareerOrbit({ skills }: { skills: { is_required: boolean
       <Core />
       {points.map((p, i) => <group key={i}>
         <Line points={[[0, 0, 0], p]} color={skills[i].is_required ? "#8b79df" : "#5c6a9d"} transparent opacity={0.42} lineWidth={0.8} />
-        <OrbitNode position={p} color={skills[i].is_required ? "#b29cff" : "#6bd9c7"} />
+        <OrbitNode position={p} scale={skills[i].reported ? 0.15 : 0.09}
+          color={skills[i].is_required ? "#b29cff" : "#6bd9c7"} />
       </group>)}
       <OrbitControls enableZoom={false} enablePan={false} autoRotate autoRotateSpeed={0.35} minPolarAngle={Math.PI / 2.7} maxPolarAngle={Math.PI / 1.7} />
     </Canvas>

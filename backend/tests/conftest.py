@@ -74,7 +74,8 @@ def database():
                 config.attributes["connection"] = conn
                 command.upgrade(config, "head")
                 command.check(config)
-                assert conn.scalar(text("SELECT version_num FROM public.alembic_version")) == "0004"
+                assert conn.scalar(text("SELECT version_num FROM public.alembic_version")) == "0005"
+                assert conn.scalar(text("SELECT count(*) FROM trajectory.skill_reports")) == 0
                 assert (
                     conn.scalar(text("SELECT to_regclass('trajectory.career_goals')")) is not None
                 )
@@ -84,7 +85,7 @@ def database():
                 assert conn.scalar(text("SELECT to_regnamespace('trajectory')")) is None
                 conn.rollback()
                 command.upgrade(config, "head")
-                assert conn.scalar(text("SELECT version_num FROM public.alembic_version")) == "0004"
+                assert conn.scalar(text("SELECT version_num FROM public.alembic_version")) == "0005"
             provision(settings, require_new=True)
             created_role = True
             provision(settings)

@@ -11,12 +11,15 @@ from sqlalchemy.orm import Session
 
 from app.api.catalog import router as catalog_router
 from app.api.goals import router as goals_router
+from app.api.profile import router as profile_router
 from app.core.config import Settings
 from app.database.session import get_session, runtime_engine, session_factory
 from app.models.catalog import CareerRole, RoleSkillRequirement, Skill
 from app.models.goal import CareerGoal
+from app.models.profile import SkillReport
 from app.services.catalog import CatalogMissing
 from app.services.goals import GoalConflict, GoalMissing
+from app.services.profile import ReportConflict
 
 
 def create_app(settings: Settings) -> FastAPI:
@@ -39,6 +42,14 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.session_factory = session_factory(engine)
     app.include_router(goals_router)
     app.include_router(catalog_router)
+    app.include_router(profile_router)
+
+    @app.exception_handler(ReportConflict)
+    async def report_conflict(_, exc: ReportConflict):
+        return JSONResponse(
+            {"detail": "This skill changed elsewhere. Reload the profile before saving."},
+            status_code=409,
+        )
 
     @app.exception_handler(CatalogMissing)
     async def missing_definition(_, exc: CatalogMissing):
@@ -77,7 +88,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/ready", tags=["system"])
     def ready(session: Annotated[Session, Depends(get_session)]) -> dict[str, str]:
         # Check table access and mapped columns even in an empty workspace.
-        for model in (CareerGoal, CareerRole, Skill, RoleSkillRequirement):
+        for model in (CareerGoal, CareerRole, Skill, RoleSkillRequirement, SkillReport):
             session.execute(select(model).limit(0))
         return {"status": "ready"}
 

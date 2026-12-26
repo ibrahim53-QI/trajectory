@@ -62,6 +62,11 @@ def provision(settings: AdminSettings, *, require_new: bool = False) -> None:
                     f"GRANT {permissions} ON {objects} TO {{}}"
                 ).format(role)
             )
+        # Historical proficiency revisions are append-only for the API login.
+        if db.execute("SELECT to_regclass('trajectory.skill_reports')").fetchone()[0]:
+            db.execute(
+                sql.SQL("REVOKE UPDATE, DELETE ON trajectory.skill_reports FROM {}").format(role)
+            )
 
 
 if __name__ == "__main__":

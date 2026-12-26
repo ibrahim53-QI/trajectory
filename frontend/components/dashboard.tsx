@@ -3,9 +3,11 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Activity, ArrowUpRight, BookOpen, CalendarDays, CirclePlay, Command, Compass, Flame, Gauge, Sparkles, Target, Network } from "lucide-react";
+import { Activity, ArrowUpRight, BookOpen, CalendarDays, CirclePlay, Command, Compass, Flame, Gauge, ListChecks, Sparkles, Target, Network } from "lucide-react";
 import GoalCard, { useGoals } from "./goal-card";
 import { useCatalog } from "@/lib/catalog";
+import SkillProfile from "./skill-profile";
+import { useProfile } from "@/lib/profile";
 import RoleIntelligence from "./role-intelligence";
 
 const CareerOrbit = dynamic(() => import("@/components/career-orbit"), {
@@ -17,7 +19,10 @@ export default function Dashboard() {
   const goals = useGoals();
   const targetId = goals.open ? goals.goal?.target_role_id : null;
   const catalog = useCatalog(targetId);
+  const reports = useProfile(targetId);
+  const rated = new Set(reports.profile?.skills.filter((item) => item.current_level !== null).map((item) => item.skill.id));
   const { selected, skills } = catalog;
+  const nodes = skills.data?.map((item) => ({ is_required: item.is_required, reported: rated.has(item.skill.id) }));
   const required = skills.data?.filter((item) => item.is_required).length ?? 0;
 
   return <main className="app-shell">
@@ -28,6 +33,7 @@ export default function Dashboard() {
         <Link href="/" aria-label="Overview" className="nav-item active"><Compass size={17} /> Overview <span className="nav-indicator" /></Link>
         <a href="#career-goal" aria-label="Career goal" className="nav-item"><Target size={17} /> Career goal</a>
         <a href="#roles" aria-label="Role intelligence" className="nav-item"><Network size={17} /> Role intelligence</a>
+        <a href="#skills" aria-label="Skill profile" className="nav-item"><ListChecks size={17} /> Skill profile</a>
         <a className="nav-item"><BookOpen size={17} /> Learning path</a>
         <a className="nav-item"><Gauge size={17} /> Assessments</a>
         <a className="nav-item"><Activity size={17} /> Interview lab</a>
@@ -53,10 +59,11 @@ export default function Dashboard() {
               <h2>{selected?.name ?? "Explore skills"}</h2>
               <p>{skills.data ? `${required} required · ${skills.data.length - required} optional`
                 : skills.error || catalog.roles.error ? "Map unavailable" : selected ? "Loading skills…" : "Browse career roles below."}</p>
+              {nodes && reports.profile && <p>{nodes.filter((node) => node.reported).length} self-reported · larger nodes</p>}
               <a href="#roles">View role skills ↗</a>
             </div>
-            {skills.data?.length ? <>
-              <CareerOrbit skills={skills.data} />
+            {nodes?.length ? <>
+              <CareerOrbit skills={nodes} />
               <div className="orbit-legend"><span><i className="legend-purple" /> Required</span><span><i className="legend-mint" /> Optional</span><span className="drag-hint">DRAG TO EXPLORE ↗</span></div>
             </> : null}
           </motion.div>
@@ -66,6 +73,8 @@ export default function Dashboard() {
 
         <RoleIntelligence catalog={catalog} targetId={targetId}
           canSelect={!goals.loading && !goals.error && !goals.deleting} onSelect={goals.edit} />
+
+        <SkillProfile state={reports} />
 
         <section className="bottom-grid">
           <div className="schedule-card"><div className="card-heading"><div><div className="eyebrow">TODAY&apos;S EXECUTION</div><h3>Your focus queue</h3></div></div>

@@ -24,7 +24,12 @@ try {
   let failSave = phase === "create";
   let failSkills = !mobile;
   let malformedGoals = !mobile;
+  let failReport = !mobile;
   const catalog = page.getByRole("region", { name: "Explore career roles" });
+  const profile = page.getByRole("region", { name: "Skill profile" });
+  const sql = profile.getByRole("article", { name: "SQL", exact: true });
+  const rating = sql.getByRole("combobox");
+  const saveLevel = sql.getByRole("button", { name: "Save level" });
   const catalogSkill = (name) => catalog.getByText(name, { exact: true }).waitFor();
   const role = (name) => catalog.getByRole("button", { name, exact: true });
   await page.route("**/*", async (route) => {
@@ -39,10 +44,19 @@ try {
       }
       return route.continue();
     }
-    if (!pathname.startsWith("/api/v1/goals")) return route.abort();
+    const isProfile = pathname.startsWith("/api/v1/profile");
+    if (!isProfile && !pathname.startsWith("/api/v1/goals")) return route.abort();
     // Refuse to exercise another API even if the default port was already occupied.
     const schema = await (await fetch(api + "/openapi.json")).json();
     assert.equal(schema.info.title, marker);
+    if (isProfile) {
+      if (request.method() === "PUT" && failReport) {
+        failReport = false;
+        await sql.getByText("Saving level…").waitFor();
+        return route.abort();
+      }
+      return route.continue();
+    }
     if (firstRead && request.method() === "GET") {
       firstRead = false;
       await visible("Loading career goal…");
@@ -111,11 +125,40 @@ try {
     await visible("Linked to your current goal");
     await catalogSkill("Data visualization");
     await card.getByText("Data Analyst").waitFor();
+    await page.getByRole("link", { name: "Skill profile" }).click();
+    await profile.getByText("Gap analysis · Data Analyst").waitFor();
+    await sql.getByText("Unassessed", { exact: true }).waitFor();
+    await sql.getByText("Target 3 · Intermediate", { exact: true }).waitFor();
+    assert.equal(await rating.inputValue(), "");
+    assert.equal(await saveLevel.isDisabled(), true);
+    await rating.selectOption("1");
+    await saveLevel.click();
+    await sql.getByRole("alert").waitFor();
+    assert.equal(await rating.inputValue(), "1");
+    await saveLevel.click();
+    await profile.getByText("SQL saved. History updated.").waitFor();
+    await sql.getByText(/^high priority$/i).waitFor();
+    await sql.getByText(/Gap 2/).waitFor();
+    await sql.getByText(/required skill of high importance/).waitFor();
+    await page.reload();
+    await sql.getByText("Self-reported · 1 · Beginner").waitFor();
+    assert.equal(await rating.inputValue(), "1");
+    await rating.selectOption("3");
+    await saveLevel.click();
+    await sql.getByText("At or above target").waitFor();
+    await sql.getByText(/Gap 0/).waitFor();
+    await sql.getByText("View history").click();
+    await sql.getByRole("listitem").nth(1).waitFor();
+    assert.deepEqual(await sql.locator("ol strong").allTextContents(), ["3 · Intermediate", "1 · Beginner"]);
+    console.log("PASS unknown, target, failed report, save, gap, refresh, update and history");
     console.log("PASS loading, read failure, retry, validation, save failure, creation, refresh, keyboard edit and pause");
   } else {
     await visible("Launch my API");
     await visible("Linked to your current goal");
     await catalogSkill("Data visualization");
+    await sql.getByText("Self-reported · 3 · Intermediate").waitFor();
+    await sql.getByText("View history").click();
+    await sql.getByRole("listitem").nth(1).waitFor();
     await visible("PAUSED");
     await button("Edit goal").click();
     await page.getByRole("combobox", { name: "Status" }).selectOption("active");
@@ -165,6 +208,16 @@ try {
     await catalogSkill("Web accessibility");
     await visible("Linked to your current goal");
     await visible("Accessible site");
+    await profile.getByText("Gap analysis · Frontend Engineer").waitFor();
+    assert.equal(await sql.count(), 0);
+    await button("All skills").click();
+    await sql.getByText("Self-reported · 3 · Intermediate").waitFor();
+    await rating.selectOption("");
+    await sql.getByText("Clear level").click();
+    await sql.getByText("No current report · Unknown").waitFor();
+    await sql.getByText("View history").click();
+    await sql.getByRole("listitem").nth(2).waitFor();
+    await sql.getByText("Self-report cleared").waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     console.log("PASS restarts, narrow layout, reduced motion, resume, completion, replacement, archive, history, deletion and role selection");
   }
