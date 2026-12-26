@@ -4,6 +4,7 @@ from sqlalchemy.pool import NullPool
 from alembic import context
 from app.core.config import AdminSettings
 from app.database.base import Base
+from app.models import catalog  # noqa: F401 -- register tables
 from app.models.goal import CareerGoal  # noqa: F401 -- register table on Base.metadata
 
 

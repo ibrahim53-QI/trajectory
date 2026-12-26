@@ -22,6 +22,7 @@ class GoalInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     description: Description | None = None
+    target_role_id: str | None = Field(default=None, pattern=r"^[a-z0-9-]{1,64}$")
 
     @field_validator("title", "target_role", "description", check_fields=False)
     @classmethod
@@ -63,7 +64,7 @@ class GoalUpdate(GoalInput):
     def validate_patch(self):
         if not self.model_fields_set:
             raise ValueError("Provide at least one change")
-        for field in self.model_fields_set - {"description"}:
+        for field in self.model_fields_set - {"description", "target_role_id"}:
             if getattr(self, field) is None:
                 raise ValueError(f"{field} cannot be null")
         return self
@@ -73,6 +74,7 @@ class GoalRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
+    target_role_id: str | None
     title: str
     target_role: str
     weekly_hours: float

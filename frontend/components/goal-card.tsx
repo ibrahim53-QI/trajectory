@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { ArrowUpRight, CalendarDays, Clock3, Target, X } from "lucide-react";
+import type { Role } from "@/lib/catalog";
 import { createGoal, deleteGoal, listGoals, updateGoal, type Goal, type GoalFields, type GoalStatus } from "@/lib/goals";
 import "./goal-card.css";
 
@@ -15,8 +16,9 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong. Try again.";
 }
 
-function GoalEditor({ goal, close, saved }: {
+function GoalEditor({ goal, selected, close, saved }: {
   goal: Goal | null;
+  selected: Role | null;
   close: () => void;
   saved: (goal: Goal) => void;
 }) {
@@ -24,7 +26,8 @@ function GoalEditor({ goal, close, saved }: {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState<GoalStatus>(goal?.status ?? "active");
-  const [roleName, setRoleName] = useState(goal?.target_role ?? "");
+  const linked = selected ?? (goal?.target_role_id ? { id: goal.target_role_id, name: goal.target_role } : null);
+  const [roleName, setRoleName] = useState(linked?.name ?? goal?.target_role ?? "");
   const closing = status === "completed" || status === "archived";
 
   useEffect(() => {
@@ -40,6 +43,7 @@ function GoalEditor({ goal, close, saved }: {
     const fields: GoalFields = {
       title: String(data.get("title")).trim(),
       target_role: roleName.trim(),
+      target_role_id: linked && roleName.trim() === linked.name ? linked.id : null,
       weekly_hours: Number(data.get("weekly_hours")),
       target_date: String(data.get("target_date")),
       description: String(data.get("description")).trim() || null,
@@ -79,6 +83,9 @@ function GoalEditor({ goal, close, saved }: {
       <fieldset disabled={saving}>
         <label>Goal title<input name="title" required maxLength={120} defaultValue={goal?.title} placeholder="Build a backend portfolio" /></label>
         <label>Target role<input name="target_role" required maxLength={100} value={roleName} onChange={(event) => setRoleName(event.target.value)} placeholder="Backend engineer" /></label>
+        {linked && <p className="goal-copy">{roleName.trim() === linked.name
+          ? "Linked to the selected role when saved."
+          : "A custom title will disconnect this goal from the role catalog."}</p>}
         <div className="goal-pair">
           <label>Hours per week<input name="weekly_hours" type="number" min="0.5" max="168" step="0.5" required defaultValue={goal?.weekly_hours} placeholder="8" /></label>
           <label>Target date<input name="target_date" type="date" required min={goal && goal.target_date < tomorrow() ? undefined : tomorrow()} defaultValue={goal?.target_date} /></label>
@@ -122,7 +129,7 @@ export function useGoals() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [editor, setEditor] = useState(false);
+  const [editor, setEditor] = useState<{ selected: Role | null } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const open = goal?.status === "active" || goal?.status === "paused";
 
@@ -134,16 +141,16 @@ export function useGoals() {
     return () => { live = false; };
   }, [attempt]);
 
-  function edit() {
+  function edit(selected: Role | null = null) {
     setNotice("");
     setDeleteError("");
-    setEditor(true);
+    setEditor({ selected });
   }
 
   function saved(result: Goal) {
     setGoals((items) => [result, ...items.filter(({ id }) => id !== result.id)]);
     setNotice(open ? "Changes saved." : "Career goal saved.");
-    setEditor(false);
+    setEditor(null);
   }
 
   async function remove(item: Goal) {
@@ -168,7 +175,7 @@ export function useGoals() {
     setAttempt(attempt + 1);
   }
 
-  return { goals, goal, open, loading, error, retry, editor, edit, saved, close: () => setEditor(false),
+  return { goals, goal, open, loading, error, retry, editor, edit, saved, close: () => setEditor(null),
     deleting, deleteError, remove, notice };
 }
 
@@ -203,7 +210,7 @@ export default function GoalCard({ state }: { state: ReturnType<typeof useGoals>
       </details>}
       {deleteError && <p role="alert" className="goal-error">{deleteError}</p>}
       <p role="status" className="goal-notice">{notice}</p>
-      {editor && <GoalEditor goal={open ? goal : null} close={close} saved={saved} />}
+      {editor && <GoalEditor goal={open ? goal : null} selected={editor.selected} close={close} saved={saved} />}
     </>}
   </section>;
 }

@@ -5,8 +5,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.models.catalog import CareerRole
 from app.models.goal import CareerGoal
 from app.schemas.goal import GoalCreate, GoalRead, GoalUpdate
+from app.services.catalog import definition
 
 TRANSITIONS = {
     "active": {"paused", "completed", "archived"},
@@ -56,10 +58,23 @@ def delete_goal(session: Session, goal_id: UUID) -> None:
         goal.deleted_at = datetime.now(UTC)
 
 
+def _resolve_target(session: Session, data: GoalCreate | GoalUpdate) -> dict[str, object]:
+    changes = data.model_dump(exclude_unset=True)
+    if data.target_role_id is not None:
+        role = definition(session, CareerRole, data.target_role_id)
+        if data.target_role is not None and data.target_role != role.name:
+            raise GoalConflict("Target role does not match the selected catalog role.")
+        changes["target_role"] = role.name
+    elif "target_role" in changes:
+        # Free-text edits by older clients must never retain an unrelated mapping.
+        changes["target_role_id"] = None
+    return changes
+
+
 def create_goal(session: Session, data: GoalCreate) -> GoalRead:
     try:
         with session.begin():
-            goal = CareerGoal(**data.model_dump(exclude_unset=True))
+            goal = CareerGoal(**_resolve_target(session, data))
             session.add(goal)
             session.flush()
             return GoalRead.model_validate(goal)
@@ -72,7 +87,7 @@ def create_goal(session: Session, data: GoalCreate) -> GoalRead:
 def update_goal(session: Session, goal_id: UUID, data: GoalUpdate) -> GoalRead:
     with session.begin():
         goal = _locked_goal(session, goal_id)
-        changes = data.model_dump(exclude_unset=True)
+        changes = _resolve_target(session, data)
         if goal.status in {"completed", "archived"} and changes.keys() - {"status"}:
             raise GoalConflict("Completed and archived goal details are read-only.")
         target = changes.get("status", goal.status)

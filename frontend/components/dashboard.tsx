@@ -3,8 +3,10 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Activity, ArrowUpRight, BookOpen, CalendarDays, CirclePlay, Command, Compass, Flame, Gauge, Sparkles, Target } from "lucide-react";
+import { Activity, ArrowUpRight, BookOpen, CalendarDays, CirclePlay, Command, Compass, Flame, Gauge, Sparkles, Target, Network } from "lucide-react";
 import GoalCard, { useGoals } from "./goal-card";
+import { useCatalog } from "@/lib/catalog";
+import RoleIntelligence from "./role-intelligence";
 
 const CareerOrbit = dynamic(() => import("@/components/career-orbit"), {
   ssr: false,
@@ -13,6 +15,10 @@ const CareerOrbit = dynamic(() => import("@/components/career-orbit"), {
 
 export default function Dashboard() {
   const goals = useGoals();
+  const targetId = goals.open ? goals.goal?.target_role_id : null;
+  const catalog = useCatalog(targetId);
+  const { selected, skills } = catalog;
+  const required = skills.data?.filter((item) => item.is_required).length ?? 0;
 
   return <main className="app-shell">
     <aside className="sidebar">
@@ -21,6 +27,7 @@ export default function Dashboard() {
       <nav className="nav-list">
         <Link href="/" aria-label="Overview" className="nav-item active"><Compass size={17} /> Overview <span className="nav-indicator" /></Link>
         <a href="#career-goal" aria-label="Career goal" className="nav-item"><Target size={17} /> Career goal</a>
+        <a href="#roles" aria-label="Role intelligence" className="nav-item"><Network size={17} /> Role intelligence</a>
         <a className="nav-item"><BookOpen size={17} /> Learning path</a>
         <a className="nav-item"><Gauge size={17} /> Assessments</a>
         <a className="nav-item"><Activity size={17} /> Interview lab</a>
@@ -41,14 +48,24 @@ export default function Dashboard() {
 
         <section className="hero-grid">
           <motion.div className="orbit-card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12, duration: 0.6 }}>
-            <div className="card-topline"><span>01 / YOUR CAREER CONSTELLATION</span><span className="live-dot">SKILL MAP PREVIEW</span></div>
-            <div className="orbit-title"><h2>One goal.<br /><em>Connected skills.</em></h2><p>Explore the system<br />behind your next role.</p></div>
-            <CareerOrbit />
-            <div className="orbit-legend"><span><i className="legend-purple" /> Core capabilities</span><span><i className="legend-mint" /> Supporting skills</span><span className="drag-hint">DRAG TO EXPLORE ↗</span></div>
+            <div className="card-topline"><span>01 / SKILL MAP</span><span className="live-dot">{selected && selected.id === targetId ? "YOUR TARGET" : "CURATED EXAMPLE"}</span></div>
+            <div className="orbit-title">
+              <h2>{selected?.name ?? "Explore skills"}</h2>
+              <p>{skills.data ? `${required} required · ${skills.data.length - required} optional`
+                : skills.error || catalog.roles.error ? "Map unavailable" : selected ? "Loading skills…" : "Browse career roles below."}</p>
+              <a href="#roles">View role skills ↗</a>
+            </div>
+            {skills.data?.length ? <>
+              <CareerOrbit skills={skills.data} />
+              <div className="orbit-legend"><span><i className="legend-purple" /> Required</span><span><i className="legend-mint" /> Optional</span><span className="drag-hint">DRAG TO EXPLORE ↗</span></div>
+            </> : null}
           </motion.div>
 
           <GoalCard state={goals} />
         </section>
+
+        <RoleIntelligence catalog={catalog} targetId={targetId}
+          canSelect={!goals.loading && !goals.error && !goals.deleting} onSelect={goals.edit} />
 
         <section className="bottom-grid">
           <div className="schedule-card"><div className="card-heading"><div><div className="eyebrow">TODAY&apos;S EXECUTION</div><h3>Your focus queue</h3></div></div>

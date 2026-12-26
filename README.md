@@ -5,7 +5,7 @@ early-career software and AI engineering roles in India. The goal is to connect
 job requirements with evidence of skill, practice plans and feedback.
 
 The dashboard saves a single learner's career goals through FastAPI to local
-PostgreSQL.
+PostgreSQL and links them to [curated role examples](#role-intelligence).
 The [project state](docs/PROJECT_STATE.md) records what works,
 what has been verified and which work is authorized. Read the
 [product requirements](docs/01_PRODUCT_REQUIREMENTS.md) for the intended user
@@ -143,8 +143,9 @@ uv run --locked alembic check
 
 Revision `0001` creates the `trajectory` schema. Revision `0002` adds
 `trajectory.career_goals`. Alembic tracks revisions in `public.alembic_version`.
-Revision `0003` adds soft deletion.
-Expect `0003 (head)`. Provisioning enables
+Revision `0003` adds soft deletion. Revision `0004` seeds the role catalog and
+adds an optional role link. Existing free-text targets stay unchanged.
+Expect `0004 (head)`. Provisioning enables
 pgvector if needed, creates a restricted login if absent and grants schema
 usage, table reads and writes, and sequence access. Default privileges cover
 future objects created in that schema by this same migration owner.
@@ -156,6 +157,7 @@ and import them in [Alembic](backend/alembic/env.py) before autogeneration.
 Review generated operations, especially data loss and grants. Use
 `uv run --locked alembic history` from `backend/` to inspect revisions.
 Practice downgrade and re-upgrade only in disposable databases. Downgrading
+`0004` removes the catalog and refuses to discard goal links. Downgrading
 `0003` refuses to expose deleted goals. Downgrading
 `0002` drops the goals table and all its data. The initial
 downgrade refuses to drop a nonempty schema and leaves pgvector alone.
@@ -302,6 +304,26 @@ Errors include a `detail` message with 404 for a
 missing goal, 409 for a lifecycle conflict, 422 for invalid input or 503
 for a database failure.
 
+### Role intelligence
+
+Open **Role intelligence** to browse example roles. Select one to see its
+skills and suggested practice priorities. **Use as target role** opens the goal
+editor. Review and save to link the current goal or create one. The skill map
+follows the role being explored and defaults to the saved open target on reload.
+The list works without WebGL. These are curated examples, with no verified
+labor-market evidence or measurements of your ability.
+
+Read-only routes under `/api/v1` include `GET /roles`, `GET /roles/{role_id}`,
+`GET /roles/{role_id}/skills`, `GET /skills` and `GET /skills/{skill_id}`.
+Try [backend skills](http://127.0.0.1:8000/api/v1/roles/backend/skills).
+Each requirement includes a skill, required flag, importance and suggested
+proficiency. The source is `curated_example`.
+
+For goal creation include the role name in `target_role` and optionally its
+matching `target_role_id`. A PATCH with just the ID updates the name.
+A conflicting pair returns 409. A custom name alone or a null ID detaches
+the link. Other changes preserve it.
+
 ### Browser verification
 
 Install Google Chrome, use the pinned Node and npm versions and run `npm ci`
@@ -318,7 +340,8 @@ This explicit test uses Playwright Core with installed Chrome. It starts and
 stops the production frontend and API twice against a disposable database.
 It checks loading, failed requests, retry, validation, creation, refresh,
 keyboard editing, persistence after server restarts, status changes and
-replacement, previous goals and confirmed deletion at mobile width.
+replacement at mobile width. It also covers role selection, role and goal
+request failures, previous goals, confirmed deletion and persistence of links.
 
 ### Updating dependencies
 

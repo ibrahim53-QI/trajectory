@@ -1,0 +1,36 @@
+#roles { scroll-margin-top: 24px; }
+#roles p { color: #a9afc2; font-size: 13px; line-height: 1.55; margin: 6px 0; }
+#roles h3 { font: 650 23px/1.25 var(--display); margin: 8px 0; }
+#roles h4 { margin-top: 24px; font: 600 17px var(--display); }
+#roles button { cursor: pointer; }
+#roles button:disabled { opacity: .55; cursor: wait; }
+#roles button:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+#roles [role=alert] { color: #ffb3ad; margin-top: 16px; }
+#roles [role=alert] button { color: var(--purple); text-decoration: underline; }
+.role-layout { display: grid; grid-template-columns: minmax(185px, 26%) minmax(0, 1fr); gap: 16px; margin-top: 18px; }
+.role-list { display: grid; gap: 6px; align-content: start; }
+.role-list button { text-align: left; border: 1px solid var(--line); padding: 13px; color: #c7cadd; border-radius: 9px; }
+.role-list button:hover, .role-list [aria-pressed=true] { background: #b6a5ff12; border-color: #b6a5ff77; color: var(--purple); }
+.role-list small, #roles .role-target { display: block; color: var(--mint); margin-top: 6px; }
+#roles li { display: flex; justify-content: space-between; gap: 12px; padding: 16px 0; border-top: 1px solid var(--line); }
+#roles ul { margin-top: 18px; }
+.role-tags { flex-shrink: 0; display: grid; align-content: start; text-align: right; gap: 4px; font-size: 12px; color: #c1c6d6; }
+.role-tags span::first-letter { text-transform: uppercase; }
+.role-tags .required { color: var(--purple); }
+.role-tags .optional { color: var(--mint); }
+.orbit-title { max-width: 45%; }
+.orbit-title a { display: inline-block; pointer-events: auto; color: var(--purple); margin-top: 15px; font-size: 13px; }
+.orbit-title p { color: #a9afc2; font-size: 12px; }
+@media (max-width: 900px) {
+  .role-layout { grid-template-columns: minmax(0, 1fr); }
+  .role-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 550px) {
+  #roles li { display: grid; }
+  .role-tags { display: flex; flex-wrap: wrap; gap: 10px; text-align: left; }
+  .role-list button { font-size: 13px; padding: 10px; }
+  .orbit-title { max-width: 60%; left: 15px; top: 62px; }
+  .orbit-title h2 { font-size: 20px; }
+  .orbit-card .orbit-canvas { width: 52%; right: -5%; }
+  .orbit-card .orbit-legend { flex-wrap: wrap; }
+}

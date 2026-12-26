@@ -3,7 +3,7 @@
 These candidate records describe the target domain. Check [project state](PROJECT_STATE.md)
 for implemented persistence and the scope of any approved migration work.
 
-## Implemented through revision 0003
+## Implemented through revision 0004
 
 [CareerGoal](../backend/app/models/goal.py) uses the single local workspace.
 `trajectory.career_goals` stores a UUID, title, free-text target role, weekly
@@ -13,8 +13,18 @@ Closed records are retained. A deletion archives the goal and sets `deleted_at`
 in one transaction. Only rows without a deletion timestamp are visible.
 See [goal behavior](../README.md#career-goals).
 
-## Proposed identity and goal extensions
+The [catalog](../backend/app/models/catalog.py) uses stable text IDs and unique
+names for `career_roles` and `skills`. Each `role_skill_requirements` row has
+a composite role and skill primary key, foreign keys, a required flag and
+checked importance and proficiency values. The skill index supports reverse
+lookups. Goals retain their free-text name alongside an optional indexed
+`target_role_id` foreign key. There is no automatic text matching.
 
+The [seed migration](../backend/alembic/versions/0004_role_catalog.py) owns
+these versioned examples. Public catalog routes only read them. Keep later job
+evidence and learner assessments separate from these suggestions.
+
+## Proposed identity and goal extensions
 - users(id, created_at, display_name, timezone)
 - user_preferences(user_id, available_hours_per_week, preferred_languages, learning_preferences)
 - career_goals(id, user_id, target_comp_min, target_comp_max, currency, location, target_date, experience_band, status)
@@ -23,15 +33,15 @@ See [goal behavior](../README.md#career-goals).
 - companies(id, canonical_name, website)
 - job_postings(id, company_id, title, location, experience_text, description_raw, source_url, collected_at, posting_date, status)
 - compensation_evidence(id, job_posting_id, amount_min, amount_max, currency, compensation_type, source_url, observed_at, confidence)
-- roles(id, canonical_name, family, description)
+- Extend career roles with evidence from postings using job_role_mappings.
 - job_role_mappings(job_posting_id, role_id, confidence)
 - job_skill_mentions(id, job_posting_id, skill_id, mention_type, evidence_text, extraction_version)
 
 ## Skills and resources
-- skills(id, canonical_name, category, description)
+- Extend catalog skills with aliases and dependencies.
 - skill_aliases(id, skill_id, alias)
 - skill_dependencies(skill_id, prerequisite_skill_id, dependency_type, confidence, source)
-- role_skills(role_id, skill_id, importance, requirement_type, evidence_count)
+- Link posting evidence to role requirements with source and collection time.
 - resources(id, title, resource_type, source_name, source_url, author, published_at, collected_at, metadata_json, quality_status)
 - resource_skills(resource_id, skill_id, relevance, rationale)
 - resource_embeddings(resource_id, embedding) -- pgvector, dimension fixed by selected embedding model

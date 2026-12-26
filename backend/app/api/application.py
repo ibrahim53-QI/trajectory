@@ -9,10 +9,13 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.api.catalog import router as catalog_router
 from app.api.goals import router as goals_router
 from app.core.config import Settings
 from app.database.session import get_session, runtime_engine, session_factory
+from app.models.catalog import CareerRole, RoleSkillRequirement, Skill
 from app.models.goal import CareerGoal
+from app.services.catalog import CatalogMissing
 from app.services.goals import GoalConflict, GoalMissing
 
 
@@ -35,6 +38,11 @@ def create_app(settings: Settings) -> FastAPI:
     )
     app.state.session_factory = session_factory(engine)
     app.include_router(goals_router)
+    app.include_router(catalog_router)
+
+    @app.exception_handler(CatalogMissing)
+    async def missing_definition(_, exc: CatalogMissing):
+        return JSONResponse({"detail": str(exc)}, status_code=404)
 
     @app.exception_handler(GoalMissing)
     async def missing(_, exc: GoalMissing):
@@ -69,7 +77,8 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/ready", tags=["system"])
     def ready(session: Annotated[Session, Depends(get_session)]) -> dict[str, str]:
         # Check table access and mapped columns even in an empty workspace.
-        session.execute(select(CareerGoal).limit(0))
+        for model in (CareerGoal, CareerRole, Skill, RoleSkillRequirement):
+            session.execute(select(model).limit(0))
         return {"status": "ready"}
 
     return app

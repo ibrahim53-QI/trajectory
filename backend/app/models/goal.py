@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, DateTime, Index, String, func, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base
@@ -31,6 +31,9 @@ class CareerGoal(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     title: Mapped[str] = mapped_column(String(120))
     target_role: Mapped[str] = mapped_column(String(100))
+    target_role_id: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("trajectory.career_roles.id", name="goal_role"), index=True
+    )
     weekly_hours: Mapped[float]
     target_date: Mapped[date]
     description: Mapped[str | None] = mapped_column(String(2000))

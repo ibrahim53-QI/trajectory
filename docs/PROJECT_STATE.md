@@ -1,6 +1,6 @@
 # Trajectory project state
 
-**Implementation baseline** — M0.4 career goals and history through revision `0003`.
+**Implementation baseline** — M0.5 curated roles and skills through revision `0004`.
 [Setup and commands](../README.md) · [Agent instructions](../AGENTS.md) ·
 [Roadmap](07_DEVELOPMENT_ROADMAP.md)
 
@@ -9,6 +9,8 @@
 - **Foundation** — M0.1 established the
   skeleton and M0.2 delivered configuration and local infrastructure. M0.3
   adds the database foundation. M0.4 delivers career goal management.
+- **Current scope** — local reliability, goal history and soft deletion, curated
+  roles, skills, requirements and goal links.
 
 ## What runs today
 
@@ -17,7 +19,8 @@ login via FastAPI. The API starts independently of database availability.
 
 | Component | Implementation evidence | Boundary today |
 | --- | --- | --- |
-| Web | [Dashboard](../frontend/components/dashboard.tsx), [goal form](../frontend/components/goal-card.tsx), [client](../frontend/lib/api.ts) | Goal creation, editing, history and confirmed soft deletion. |
+| Web | [Dashboard](../frontend/components/dashboard.tsx), [goal form](../frontend/components/goal-card.tsx), [client](../frontend/lib/api.ts) | Goal creation, editing, history and confirmed soft deletion. The map reflects the browsed role. The skill list works without 3D. |
+| Role intelligence | [Browser](../frontend/components/role-intelligence.tsx), [API](../backend/app/api/catalog.py), [migration](../backend/alembic/versions/0004_role_catalog.py) | Four curated roles, ten skills and nineteen links. Optional goal associations retain custom targets. No verified market data. |
 | Goals | [Routes](../backend/app/api/goals.py), [schemas](../backend/app/schemas/goal.py), [service](../backend/app/services/goals.py), [migration](../backend/alembic/versions/0002_career_goals.py) | One open goal per local workspace. Closed goals are retained. See the [API contract](../README.md#career-goals). |
 | API | [FastAPI entry point](../backend/app/main.py), [factory](../backend/app/api/application.py) | `GET /health` reports process health. `GET /ready` checks database connectivity and read access to mapped tables and columns. CORS is configured. |
 | Configuration | [Settings](../backend/app/core/config.py), [template](../.env.example) | The API uses a restricted login. Alembic and provisioning use separate administrator credentials. Ollama fields provide configuration only. |
@@ -41,6 +44,8 @@ availability before relying on it.
 
 | Evidence | Result and limits |
 | --- | --- |
+| Revision `0004` [catalog tests](../backend/tests/test_catalog.py) and backend suite | 50 default tests passed, 12 integration skips. All 62 passed with PostgreSQL, including migration cycling, denied access, relationship constraints, goal links and soft deletion. Ruff and dependency checks passed. Local upgrade preserved original goal fields. Alembic reported no drift. |
+| Revision `0004` [browser suite](../frontend/tests/goals.mjs) | Chrome passed desktop and mobile flows with a disposable PostgreSQL database, including failure recovery, review and save of target roles, refresh, restarts, history and deletion. Lint, TypeScript and production build passed. |
 | M0.4 [goal tests](../backend/tests/test_goals.py) | 48 default tests passed. All 57 passed with PostgreSQL integration enabled, including migration cycling, validation, status transitions, constraints and rollback. Development database at `0002` with no Alembic drift. Ruff lint and formatting passed. |
 | M0.4 [browser check](../backend/tests/browser_goals.py) | One separate Chrome test passed on an isolated database, including failure recovery, refresh, both server restarts, editing, completion and archival. TypeScript, lint and production build passed. |
 | M0.3 [backend tests](../backend/tests/) | 24 default tests passed. With `--integration`, 31 passed including disposable migration upgrade, downgrade and re-upgrade, runtime permission checks, transaction rollback and request cleanup. Ruff lint and format passed. |
@@ -56,12 +61,11 @@ validated.
 ## Technical debt and open decisions
 
 - The [stylesheet](../frontend/app/globals.css) includes responsive and
-  reduced-motion rules and imports remote fonts. The 3D component still animates
-  continuously. The dynamic import supplies loading text only. Verify offline
-  rendering and provide an accessible fallback when UI work resumes.
-- Starlette warns about the current HTTPX test client. The M0.2 Next.js build
-  warned about workspace detection with multiple lockfiles. Review both during
-  relevant tooling work.
+  reduced-motion rules and imports remote fonts. The 3D preview uses a static
+  alternative for reduced motion or missing WebGL2. Offline typography and
+  low-performance behavior still need review.
+- Starlette warns about the current HTTPX test client. Review compatibility
+  during the next dependency update.
 - The local Compose owner still runs migrations and provisioning. Keep that
   login separate from the restricted runtime. Revisit grants as domain tables
   and historical records are introduced.

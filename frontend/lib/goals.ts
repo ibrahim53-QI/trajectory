@@ -5,6 +5,7 @@ export type GoalStatus = "active" | "paused" | "completed" | "archived";
 export interface GoalFields {
   title: string;
   target_role: string;
+  target_role_id: string | null;
   weekly_hours: number;
   target_date: string;
   description: string | null;
